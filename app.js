@@ -18,6 +18,14 @@ function plot(tour) {
   const xy = s => [10 + (s.lon - o0) * k * sc, H - 10 - (s.lat - a0) * sc];
   const pts = p.map(xy); return `<svg viewBox="0 0 ${W} ${H}"><polyline fill="none" stroke="#1b5e20" stroke-width="1.5" points="${pts.map(q => q.join(',')).join(' ')}"/>${p.map((s, i) => `<circle cx="${pts[i][0]}" cy="${pts[i][1]}" r="3.5" fill="${i === 0 ? '#c62828' : '#1b5e20'}"/>`).join('')}</svg>`;
 }
+function initMap(tour) {   // real street map: OSM raster tiles only (tile requests carry the viewed area, never addresses or names). Leaflet is served from this site.
+  const LF = window.L, el = document.getElementById('map'); if (!LF || !el) return;
+  const pts = tour.stops.map((s, i) => ({ s, i })).filter(x => x.s.lat != null && x.s.lon != null); if (!pts.length) { el.style.display = 'none'; return; }
+  const m = LF.map(el, { zoomControl: true }); LF.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' }).addTo(m);
+  const ll = pts.map(x => [x.s.lat, x.s.lon]); LF.polyline(ll, { color: '#1b5e20', weight: 4, opacity: .8 }).addTo(m);
+  pts.forEach(x => LF.marker([x.s.lat, x.s.lon], { icon: LF.divIcon({ className: '', html: `<div class="pin${(() => { const sc = parseSchedule(x.s.schedule); return !sc.empty && !activeOn(sc, new Date()) ? ' off' : ''; })()}">${x.i + 1}</div>`, iconSize: [26, 26], iconAnchor: [13, 13] }) }).addTo(m));
+  m.fitBounds(ll, { padding: [24, 24] }); window.__map = m;
+}
 function render() {
   const el = document.getElementById('app'); document.documentElement.lang = S.lang; document.documentElement.dir = S.lang === 'ar' ? 'rtl' : 'ltr';
   const L = t();
@@ -31,9 +39,10 @@ function render() {
     el.querySelector('#file').onchange = async e => { try { const tours = await decodeFile(await e.target.files[0].arrayBuffer()); S.tours.push(...tours); save(); S.msg = ''; } catch (err) { S.msg = L.err + ': ' + err.message; } render(); };
     el.querySelector('#set').onclick = () => { S.settings = true; render(); }; el.querySelectorAll('a[data-id]').forEach(a => a.onclick = ev => { ev.preventDefault(); S.cur = a.dataset.id; render(); }); return; }
   const today = new Date();
-  el.innerHTML = `<div class="row"><button id="back">${L.back}</button><b>${esc(tour.name || tour.routeNumber)}</b></div>${S.msg ? `<p>${esc(S.msg)}</p>` : ''}${plot(tour)}
+  el.innerHTML = `<div class="row"><button id="back">${L.back}</button><b>${esc(tour.name || tour.routeNumber)}</b></div>${S.msg ? `<p>${esc(S.msg)}</p>` : ''}<div id='map'></div>
     <div class="row"><button class="p" id="ord">${L.order}</button><button id="exp">${L.exp}</button><button id="del">${L.del}</button></div>
     ${tour.stops.map((s, i) => { const sc = parseSchedule(s.schedule), off = !sc.empty && !activeOn(sc, today), np = s.lat == null; return `<div class="stop ${off || np ? 'off' : ''}"><span class="n">${i + 1}</span><span style="flex:1">${esc(s.street)} ${esc(s.houseNo)}<br><small>${esc(s.postal)} ${esc(s.city)} ${off ? ' · ' + L.off : ''}${np ? ' · ' + L.nopt : ''}</small></span>${s.lat != null ? `<a href="https://maps.apple.com/?daddr=${s.lat},${s.lon}">${L.nav}</a>` : ''}</div>`; }).join('')}`;
+  initMap(tour);
   el.querySelector('#back').onclick = () => { S.cur = null; S.msg = ''; render(); };
   el.querySelector('#del').onclick = () => { S.tours = S.tours.filter(x => x !== tour); S.cur = null; save(); render(); };
   el.querySelector('#exp').onclick = () => { const blob = new Blob([JSON.stringify({ format: 'smarttour-routes', version: 1, includes: 'tours,stops,coordinates,order', tours: [{ ...tour, stops: tour.stops.map((s, i) => ({ ...s, position: i })) }] })], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = (tour.name || 'tour') + '.smarttour'; a.click(); };
