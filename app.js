@@ -10,7 +10,7 @@ const save = () => localStorage.setItem('st_tours', JSON.stringify(S.tours));
 const t = () => T[S.lang];
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 let alkis = null;
-async function getAlkis() { if (!alkis) alkis = new Alkis(await (await fetch('alkis_sh.json')).json()); return alkis; }
+async function getAlkis() { if (!alkis) alkis = new Alkis(await (await fetch('13-alkis_sh.json')).json()); return alkis; }
 function plot(tour) {
   const p = tour.stops.filter(s => s.lat != null); if (p.length < 2) return '';
   const la = p.map(s => s.lat), lo = p.map(s => s.lon), a0 = Math.min(...la), a1 = Math.max(...la), o0 = Math.min(...lo), o1 = Math.max(...lo), k = Math.cos(a0 * Math.PI / 180);
